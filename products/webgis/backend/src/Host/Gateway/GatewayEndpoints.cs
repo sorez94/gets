@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using WebGis.Host.Common;
@@ -56,10 +55,10 @@ public static class GatewayEndpoints
         return existing;
     }
 
-    private static IResult Login(HttpContext ctx, string? returnUrl)
+    private static IResult Login(string? returnUrl)
     {
         var target = SafeUrl.Local(returnUrl, "/app/map");
-        return Results.Challenge(new AuthenticationProperties { RedirectUri = target }, [OpenIdConnectDefaults.AuthenticationScheme]);
+        return Results.Redirect("/login?returnUrl=" + Uri.EscapeDataString(target));
     }
 
     private static async Task<IResult> Logout(HttpContext ctx, BffTokenStore tokens, IHttpClientFactory factory, IConfiguration cfg)

@@ -124,8 +124,6 @@ public sealed class WebGisApiFixture : IAsyncLifetime
         Environment.SetEnvironmentVariable("Database__MigrateOnStartup", "true");
         Environment.SetEnvironmentVariable("Database__SeedOnStartup", "true");
         Environment.SetEnvironmentVariable("AllowedHosts", "*");
-        Environment.SetEnvironmentVariable("Oidc__ClientSecret", "test-secret");
-        Environment.SetEnvironmentVariable("Oidc__Authority", "http://localhost:5080");
         Environment.SetEnvironmentVariable("Integration__UamsOutboxHmacSecret", OutboxSecret);
         Environment.SetEnvironmentVariable("Dashboard__LinkSigningKey", "test-dashboard-signing-key");
         Environment.SetEnvironmentVariable("Basemap__PreviewSigningKey", "test-basemap-preview-signing-key");

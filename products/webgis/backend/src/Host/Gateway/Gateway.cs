@@ -1,12 +1,10 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
@@ -76,25 +74,6 @@ public sealed class SessionRevocationRegistry
         "SecurityRevoked" => "ابطال امنیتی",
         _ => "پایان نشست"
     };
-}
-
-/// <summary>Rewrites backchannel UAMS requests to an internal Docker address while preserving the public Host so OIDC discovery issuer/endpoints stay consistent.</summary>
-public sealed class UamsBackchannelHandler(Uri publicAuthority, Uri? internalAuthority) : DelegatingHandler(new HttpClientHandler())
-{
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (internalAuthority is not null && request.RequestUri is not null &&
-            string.Equals(request.RequestUri.GetLeftPart(UriPartial.Authority), publicAuthority.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
-        {
-            var builder = new UriBuilder(request.RequestUri)
-            {
-                Scheme = internalAuthority.Scheme, Host = internalAuthority.Host, Port = internalAuthority.Port
-            };
-            request.RequestUri = builder.Uri;
-            request.Headers.Host = publicAuthority.Authority;
-        }
-        return base.SendAsync(request, cancellationToken);
-    }
 }
 
 public interface IUamsGatewayClient
@@ -254,12 +233,6 @@ public static class WebGisAuthSetup
         services.AddOptions<CookieAuthenticationOptions>(WebGisCookieScheme)
             .Configure<ITicketStore>((options, store) => options.SessionStore = store);
 
-        var publicAuthority = new Uri(configuration["Oidc:Authority"] ?? "http://localhost:5080");
-        Uri? internalAuthority = null;
-        if (configuration["Oidc:InternalAuthority"] is { Length: > 0 } internalText && Uri.TryCreate(internalText, UriKind.Absolute, out var parsed))
-            internalAuthority = parsed;
-        var requireHttps = !environment.IsDevelopment();
-
         services.AddAuthentication(options =>
             {
                 options.DefaultScheme = WebGisCookieScheme;
@@ -288,58 +261,11 @@ public static class WebGisAuthSetup
                         else
                         {
                             var returnUrl = ctx.Request.PathBase + ctx.Request.Path + ctx.Request.QueryString;
-                            ctx.Response.Redirect("/api/v1/auth/login?returnUrl=" + Uri.EscapeDataString(returnUrl));
+                            ctx.Response.Redirect("/login?returnUrl=" + Uri.EscapeDataString(returnUrl));
                         }
                     },
                     OnRedirectToAccessDenied = async ctx =>
                         await ApiExceptionMiddleware.WriteProblem(ctx.HttpContext, 403, "forbidden", "خطا در دسترسی")
-                };
-            })
-            .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, options =>
-            {
-                options.Authority = publicAuthority.ToString().TrimEnd('/');
-                options.ClientId = configuration["Oidc:ClientId"] ?? "webgis-bff";
-                options.ClientSecret = configuration["Oidc:ClientSecret"] ?? "";
-                options.ResponseType = "code";
-                options.UsePkce = true;
-                options.SaveTokens = true;
-                options.GetClaimsFromUserInfoEndpoint = false;
-                options.RequireHttpsMetadata = requireHttps;
-                options.CallbackPath = "/signin-oidc";
-                options.SignedOutCallbackPath = "/signout-callback-oidc";
-                options.MapInboundClaims = false;
-                options.TokenValidationParameters.NameClaimType = "name";
-                options.TokenValidationParameters.RoleClaimType = "role";
-                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
-                options.CorrelationCookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-                options.NonceCookie.SameSite = SameSiteMode.Lax;
-                options.NonceCookie.SecurePolicy = environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-                options.Scope.Clear();
-                foreach (var scope in new[] { "openid", "profile", "email", "offline_access", "uams.api" }) options.Scope.Add(scope);
-                if (internalAuthority is not null) options.BackchannelHttpHandler = new UamsBackchannelHandler(publicAuthority, internalAuthority);
-                options.Events = new OpenIdConnectEvents
-                {
-                    OnTicketReceived = ctx =>
-                    {
-                        var sidText = ctx.Principal?.FindFirst("sid")?.Value;
-                        var tokenList = ctx.Properties?.GetTokens().ToList() ?? [];
-                        var access = tokenList.FirstOrDefault(t => t.Name == "access_token")?.Value;
-                        if (Guid.TryParse(sidText, out var sid) && !string.IsNullOrWhiteSpace(access))
-                        {
-                            var refresh = tokenList.FirstOrDefault(t => t.Name == "refresh_token")?.Value;
-                            var expiresAt = DateTime.UtcNow.AddMinutes(5);
-                            var expText = tokenList.FirstOrDefault(t => t.Name == "expires_at")?.Value;
-                            if (DateTimeOffset.TryParse(expText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed)) expiresAt = parsed.UtcDateTime;
-                            ctx.HttpContext.RequestServices.GetRequiredService<BffTokenStore>().Set(sid, new TokenSet(access, refresh, expiresAt));
-                        }
-                        return Task.CompletedTask;
-                    },
-                    OnRemoteFailure = ctx =>
-                    {
-                        ctx.HandleResponse();
-                        ctx.Response.Redirect("/login?reason=forbidden");
-                        return Task.CompletedTask;
-                    }
                 };
             });
         services.AddAuthorization();

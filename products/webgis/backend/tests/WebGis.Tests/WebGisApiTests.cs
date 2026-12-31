@@ -14,6 +14,20 @@ public sealed partial class WebGisApiTests(WebGisApiFixture fixture) : IClassFix
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [Fact]
+    public async Task Login_RedirectsToDirectLoginPage_AndKeepsOnlyLocalReturnUrls()
+    {
+        var client = fixture.NewSession().Client;
+
+        var response = await client.GetAsync("/api/v1/auth/login?returnUrl=%2Fapp%2Fmap");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/login?returnUrl=%2Fapp%2Fmap", response.Headers.Location?.OriginalString);
+
+        var external = await client.GetAsync("/api/v1/auth/login?returnUrl=https%3A%2F%2Fevil.example%2F");
+        Assert.Equal(HttpStatusCode.Redirect, external.StatusCode);
+        Assert.Equal("/login?returnUrl=%2Fapp%2Fmap", external.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
     public async Task Catalog_Seed_ViewerSeesMapAndFeatures_ButCannotEditOrAdmin()
     {
         var viewer = fixture.NewSession(TestUsers.Viewer);

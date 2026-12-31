@@ -19,8 +19,6 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 
 var connectionString = builder.Configuration.GetConnectionString("WebGis")
     ?? throw new InvalidOperationException("ConnectionStrings:WebGis is not configured.");
-if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Configuration["Oidc:ClientSecret"]))
-    throw new InvalidOperationException("Oidc:ClientSecret must be supplied outside development.");
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
     builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 builder.Services.AddDbContext<WebGisDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));

@@ -4,7 +4,7 @@ import {
   AccountBookOutlined, AlertOutlined, ApartmentOutlined, AppstoreOutlined, AimOutlined, BarChartOutlined, BgColorsOutlined, CalendarOutlined,
   CloudDownloadOutlined, CompassOutlined, DashboardOutlined, DiffOutlined, EnvironmentOutlined, ExportOutlined, FileDoneOutlined,
   ImportOutlined, FileSearchOutlined, GlobalOutlined, HistoryOutlined, LineChartOutlined, MobileOutlined, NodeIndexOutlined,
-  PrinterOutlined, ProjectOutlined, SearchOutlined, SettingOutlined, TagOutlined, ThunderboltOutlined, ToolOutlined, WarningOutlined,
+  PrinterOutlined, ProjectOutlined, SearchOutlined, SettingOutlined, TagOutlined, ThunderboltOutlined, WarningOutlined,
 } from '@ant-design/icons';
 import { useWorkspaceStore, type ToolKey } from '../../workspace/workspaceStore';
 
@@ -60,13 +60,6 @@ export default function LauncherRail() {
         <span>سما</span>
       </div>
       <div className="ws-launcher-groups">
-        <Tooltip title="سامانه تعمیرات و نگهداری پیشگیرانه (پایش)" placement="left">
-          <button type="button" className={`ws-group-btn group-pm${launcherGroup === 'pm' ? ' open' : ''}`} aria-expanded={launcherGroup === 'pm'} aria-label="سامانه پایش" onClick={() => toggleGroup('pm')}>
-            <span className="ws-group-icon"><ToolOutlined /></span>
-            <span className="ws-group-label">پایش</span>
-            <span className="ws-group-caption">PM</span>
-          </button>
-        </Tooltip>
         <Tooltip title="سامانه عمومی نیما نت (WebGIS)" placement="left">
           <button type="button" className={`ws-group-btn group-sama${launcherGroup === 'sama' ? ' open' : ''}`} aria-expanded={launcherGroup === 'sama'} aria-label="سامانه سما" onClick={() => toggleGroup('sama')}>
             <span className="ws-group-icon"><EnvironmentOutlined /></span>
